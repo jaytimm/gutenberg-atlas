@@ -42,7 +42,7 @@ validation_all <- fread(file.path(root, "build/data/validation_handcheck.csv"))
 validation_all[, year_ok := as.logical(year_ok)]
 validation_all[, within_five := !is.na(true_year) & abs(ht_year - true_year) <= 5L]
 
-# Translation screen (build/14-decide.R).
+# Translation flag (build/14-decide.R).
 n_noauthor <- release[creator_role != "author", .N]
 n_lang <- release[wd_languages != "", .N]
 n_lang_nonenglish <- release[wd_languages != "" & !grepl("English", wd_languages), .N]
@@ -83,11 +83,13 @@ release, an estimated 87.4% of released books were dated within one year of
 those references (95% CI 82.7--92.1), and 92.0% within five years (95% CI
 88.2--95.9). The deposit includes the release, excluded candidates and decision
 codes, validation evidence, documentation, and reproducible code. The resource
-turns Project Gutenberg into a dated, author-based corpus through reproducible
-cross-archive linkage and validation, not newly created dates.
+supports research on linguistic variation and change by linking language use
+in Project Gutenberg texts to publication time and writer-level
+extralinguistic variables. It does so through reproducible cross-archive
+linkage and validation, not newly created dates.
 
 **Keywords:** Project Gutenberg; HathiTrust; Wikidata; bibliographic metadata;
-digital humanities; historical corpora
+historical corpora; language variation and change
 
 # Overview
 
@@ -107,11 +109,11 @@ multilingual HathiTrust collection [@hamilton2023multihathi].
 Gutenberg Atlas adds a reproducible linkage between English Project Gutenberg
 ebooks and HathiTrust records, manual evaluation of the resulting year
 estimates, and pairing with provenance-preserving Wikidata claims. These
-fields turn Project Gutenberg from a vast historical and cultural collection
-into a dated, author-based corpus. No book
-texts are redistributed. Project Gutenberg identifiers connect the metadata
-to openly retrievable texts for studies that need book-level temporal and
-author covariates without obscuring which archive supplied each value.
+fields allow researchers to move beyond aggregate trends and study how
+linguistic patterns covary with publication period, writer gender,
+citizenship, generation, and age at publication. No book texts are
+redistributed. Project Gutenberg identifiers connect the metadata to openly
+retrievable texts without obscuring which archive supplied each value.
 
 ## Repository location
 
@@ -123,7 +125,7 @@ records with decision codes, validation records, documentation, build scripts, a
 Supplementary File 1, which is archived in the deposit as
 `analysis/supplement.pdf`. The DOI identifies the archived version 1.1.0
 release [@timm2026atlas], which adds language claims and the translation
-screen to version 1.0.0 without changing its rows or existing values.
+flag to version 1.0.0 without changing its rows or existing values.
 
 ## Context
 
@@ -139,10 +141,12 @@ rather than treating the release as a neutral sample of publishing history.
 
 The build began with a fixed snapshot of the Project Gutenberg catalog:
 61,865 English-only text records [@projectgutenberg_catalog]. Keeping records
-with a single named creator left 38,550 eligible books. This
-excludes anonymous and multiply credited records so that each row can link to
-one person, but it does not guarantee that person is the original author:
-works credited only to an editor or translator remain. The
+with a single named creator left 38,550 eligible books. This restriction
+supports analyses of linguistic variation in relation to writer-level
+extralinguistic variables: anonymous texts lack writer metadata, while
+multiply credited texts do not permit unambiguous attribution of linguistic
+patterns to one person. It does not guarantee that the named person is the
+original author; works credited only to an editor or translator remain. The
 monthly HathiTrust extract `hathi_full_20261001` was filtered to English books
 [@hathitrust_hathifiles]. After standardizing titles, each book was matched
 to HathiTrust records by the same author surname, first requiring identical
@@ -153,20 +157,21 @@ HathiTrust edition, not necessarily first publication: for a translation it
 approximates the earliest English edition, and a volume can inherit the date
 of a collected or multi-volume set.
 
-Because author metadata should describe the person who wrote the English
-text, translations need separate treatment. The catalog marks some
+For analyses of English-language use, translations create an additional
+attribution problem because the person described by the metadata may not be
+the person responsible for the English text. The catalog marks some
 contributor roles: 451 released records credit an editor (328), compiler
 (64), translator (28), or other contributor, recorded in `creator_role`. Translations
 credited only to the original author (for example, Jules Verne) carry no
-role. These were screened with Wikidata language claims (writing language,
+role. Possible translations were identified with Wikidata language claims (writing language,
 P6886, or else languages spoken or written, P1412) combined with present-day
 citizenship. A book is marked `likely_translation` when the catalog credits a
 translator, or when neither the person's language claims nor their citizenship
 includes English or an English-speaking state. Requiring both
 signals is a conservative rule: of 451 books whose linked person lists no
-English, 53 have English-speaking citizenship and are not marked. The screen
-marks 406 released books (1.9%) as likely translations; 1,440 (6.8%) lack the
-evidence needed to screen them. Marked books remain in the release, so users
+English, 53 have English-speaking citizenship and are not marked. The rule
+flags 406 released books (1.9%) as likely translations; 1,440 (6.8%) lack the
+evidence needed to apply it. Marked books remain in the release, so users
 can exclude or inspect them.
 
 Project Gutenberg author identifiers were linked to Wikidata, the open
@@ -345,7 +350,7 @@ English in the Project Gutenberg catalog
 The canonical `release.csv` has one row per Project Gutenberg identifier. It
 records Gutenberg title, creator, and normalized creator role; Wikidata
 identity, gender, citizenship, language, and lifespan claims; mapped
-present-day citizenship; the derived translation screen; HathiTrust
+present-day citizenship; the derived translation flag; HathiTrust
 year, item, imprint, match tier, and candidate count; and lifespan and date
 flags. The data dictionary separates source claims, derived fields, and
 validation results. Gender and citizenship retain Wikidata labels rather than
@@ -376,16 +381,17 @@ rebuilding the release without it.
 
 # Reuse Potential
 
-Questions such as long-term change in literary language
-[@underwood2019distant] or the representation of gender across
-periods [@underwood2018gender] require reliable publication dates and author
-metadata. Gutenberg Atlas supplies book-level dates and person identifiers
-that can be joined by Project Gutenberg identifier to public-domain text or directly to
-the Standardized Project Gutenberg Corpus [@gerlach2020spgc]. Researchers can
-therefore construct corpora by estimated book-publication period rather than
-by Gutenberg upload date or author lifespan. For example, a study of language
-change can select comparable periods, keep all books by an author in one
-analytical partition, and repeat the analysis after excluding flagged dates.
+Historical corpora can reveal aggregate change, but research on the social
+and historical patterning of language also requires writer-level
+extralinguistic variables. Gutenberg Atlas supplies publication dates, person
+identifiers, gender, citizenship, and lifespans that can be joined by Project
+Gutenberg identifier to public-domain text or directly to the Standardized
+Project Gutenberg Corpus [@gerlach2020spgc]. Researchers can therefore study
+linguistic variation and change in relation to publication period, writer
+gender, citizenship, generation, and age at publication
+[@underwood2019distant; @underwood2018gender]. A study can select comparable
+periods, keep all books by a writer in one analytical partition, and repeat
+the analysis after excluding flagged dates.
 
 The author fields permit studies of representation within Project Gutenberg,
 including comparisons across publication periods, while the original
@@ -409,8 +415,8 @@ n_orig <- nrow(orig)
 stopifnot(nrow(career) == 148L)
 ```
 
-As a dated, author-based corpus, the release supports samples built by
-publication period, writer gender, and citizenship. Because each attribute is
+As a historically situated, writer-linked corpus, the release supports
+samples built by publication period, writer gender, and citizenship. Because each attribute is
 a separate column, researchers can balance these samples, cap the
 number of books per author, and report the design exactly; the
 `r format(n_orig, big.mark = ",")` books screened as English originals
@@ -436,8 +442,9 @@ misstate author age and move books across narrow period boundaries; the higher
 five-year accuracy indicates less sensitivity at broader temporal resolution.
 Lifespan screening caps how late an accepted estimate can be, so validation
 may understate errors among excluded candidates. The single-person rule
-excludes collaborative and anonymous works but retains some records credited
-to editors or translators. The translation screen depends on incomplete Wikidata
+excludes anonymous and collaborative language use because it cannot be
+attributed to one named writer, but retains some records credited to editors
+or translators. The translation flag depends on incomplete Wikidata
 claims that were not independently validated; by construction it cannot
 detect translations by authors with English-speaking citizenship or assess
 books lacking both signals. Wikidata claims are incomplete, especially for
