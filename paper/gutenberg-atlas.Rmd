@@ -85,8 +85,9 @@ those references (95% CI 82.7--92.1), and 92.0% within five years (95% CI
 codes, validation evidence, documentation, and reproducible code. The resource
 supports research on linguistic variation and change by linking language use
 in Project Gutenberg texts to publication time and writer-level
-extralinguistic variables. It does so through reproducible cross-archive
-linkage and validation, not newly created dates.
+extralinguistic variables. Its contribution is the reproducible linkage of
+Project Gutenberg ebooks to HathiTrust imprints, evaluation of the resulting
+publication-year estimates, and integration of writer-level metadata.
 
 **Keywords:** Project Gutenberg; HathiTrust; Wikidata; bibliographic metadata;
 historical corpora; language variation and change
