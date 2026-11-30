@@ -10,13 +10,16 @@ corrections are applied.
 |---|---|
 | `pg_id` | Project Gutenberg ebook identifier. One row per ebook, not per work: 3,055 rows share an `htid` with another row (930 HathiTrust items), from duplicate ebooks or volumes of a set. |
 | `title` | Title from the Project Gutenberg catalog. |
-| `authors` | Project Gutenberg author string, including lifespan when supplied. |
-| `agent` | Project Gutenberg agent identifier for the author. |
+| `authors` | Project Gutenberg creator string, including lifespan and a bracketed contributor role when supplied. It does not always identify the original author. |
+| `creator_role` | Normalized terminal role parsed from `authors`; `author` when no bracketed role is supplied. Released values are `author` (20,845), `editor` (328), `compiler` (64), `translator` (28), `illustrator` (15), `adapter` (14), `dubious author` (1), and `other` (1). This field supports filtering; no role is excluded from the release. |
+| `agent` | Project Gutenberg agent identifier for the catalog creator. |
 | `qid` | Wikidata entity identifier linked by Wikidata property P1938. Step 13 requires the entity to be human (P31=Q5). |
 | `wd_label` | English Wikidata label; may fall back to the QID when no English label exists. |
 | `gender` | Raw Wikidata P21 label. This is a sourced claim, not an inferred or independently validated value. Released values: `male` (16,701), `female` (4,490), `cisgender woman` (3), blank (102). |
 | `country_of_citizenship` | Raw Wikidata P27 label(s), separated by semicolons. This is not generalized “nationality.” Ten values are Wikidata placeholders (an “unknown value” blank-node URI or an unlabelled QID) kept as recorded. |
 | `citizenship_modern` | Derived: each `country_of_citizenship` label mapped to a present-day state by `build/country_map.csv` (successor-state rule; judgment calls flagged in its `review` column), deduplicated, semicolon-separated. Blank when no label maps. |
+| `wd_languages` | Wikidata language claim(s), semicolon-separated: writing language (P6886) when recorded, otherwise languages spoken, written or signed (P1412). Kept as recorded; not independently validated. Present for 17,437 released books (81.9%). Added in v1.1.0 (step 13b). |
+| `likely_translation` | Derived screen for books whose linked person probably did not write the English text. `TRUE` when `creator_role` is translator, or when neither `wd_languages` includes English nor `citizenship_modern` includes an English-speaking state (United Kingdom, United States, Ireland, Canada, Australia, New Zealand, South Africa, India); `FALSE` when either signal points to English; blank (NA) when neither signal is available or the only available one is non-English. Released values: `TRUE` 406, `FALSE` 19,450, NA 1,440. By construction it cannot detect translations by authors with English-speaking citizenship. Added in v1.1.0; no row is excluded. |
 | `birth`, `death` | Birth and death years parsed from the Project Gutenberg author string. |
 | `wd_birth`, `wd_death` | Birth and death years from Wikidata P569 and P570. |
 | `lifespan_conflict` | `TRUE` when both PG and Wikidata provide a birth year and they disagree; neither value is silently overwritten. |

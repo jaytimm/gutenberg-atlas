@@ -74,13 +74,51 @@ flags <- sapply(date_flag_rules, function(rule) rule(m) %in% TRUE)
 m[, date_flag := apply(flags, 1, function(x) paste(names(date_flag_rules)[x], collapse = ";"))]
 m[is.na(ht_year), date_flag := ""]
 
+# Creator-role and translation-screening fields retain books but make the
+# semantics of the Project Gutenberg creator string filterable. PG appends
+# roles such as "[Editor]" or "[Translator]" to some creator strings.
+role_match <- regexec("\\[([^][]+)\\]\\s*$", m$authors)
+role_value <- regmatches(m$authors, role_match)
+m[, creator_role := vapply(role_value, function(x) {
+  if (length(x) >= 2L) tolower(x[2L]) else "author"
+}, character(1))]
+
+# Language claims (step 13b). wd_languages is the Wikidata writing language
+# (P6886) when recorded, otherwise languages spoken/written (P1412).
+lang <- fread("data/wikidata_languages.csv", na.strings = NULL)
+m[lang, on = "qid", wd_languages := fifelse(
+  i.wd_writing_language != "", i.wd_writing_language, i.wd_languages_spoken)]
+m[is.na(wd_languages), wd_languages := ""]
+
+# likely_translation: a screen for books whose linked person probably did not
+# write the English text. TRUE when the catalog credits a translator, or when
+# neither the language claim nor present-day citizenship points to English;
+# FALSE when either signal points to English; NA when neither signal exists
+# or the only available one is non-English. Rows are retained either way.
+anglophone_states <- c("United Kingdom", "United States", "Ireland", "Canada",
+                       "Australia", "New Zealand", "South Africa", "India")
+has_any <- function(x, set) vapply(strsplit(x, ";", fixed = TRUE),
+  function(v) any(trimws(v) %in% set), logical(1))
+m[, lang_english := fifelse(wd_languages == "", NA,
+                            has_any(wd_languages, "English"))]
+m[, cit_anglophone := fifelse(citizenship_modern == "", NA,
+                              has_any(citizenship_modern, anglophone_states))]
+m[, likely_translation := fcase(
+  grepl("translator", creator_role), TRUE,
+  lang_english %in% TRUE | cit_anglophone %in% TRUE, FALSE,
+  lang_english %in% FALSE & cit_anglophone %in% FALSE, TRUE,
+  default = NA
+)]
+
 cat("Funnel:\n")
 funnel <- m[, .N, decision][order(-N)]
 print(funnel)
 fwrite(funnel, "data/funnel.csv")
 
-release_cols <- c("pg_id", "title", "authors", "agent", "qid", "wd_label",
-                  "gender", "country_of_citizenship", "citizenship_modern", "birth", "death", "wd_birth",
+release_cols <- c("pg_id", "title", "authors", "creator_role", "agent", "qid",
+                  "wd_label", "gender", "country_of_citizenship",
+                  "citizenship_modern", "wd_languages", "likely_translation",
+                  "birth", "death", "wd_birth",
                   "wd_death", "lifespan_conflict", "ht_year", "htid",
                   "imprint", "tier", "n_matches", "date_flag")
 # Flatten line breaks in titles so the CSV reads cleanly.

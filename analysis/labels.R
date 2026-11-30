@@ -1,5 +1,5 @@
-# Deterministic analysis labels. These labels are derived for description and
-# modeling; they are not written back into the production release.
+# Deterministic labels used for descriptive analysis. They are not written
+# back into the production release.
 
 assign_genre <- function(bookshelves, subjects, locc) {
   b <- tolower(bookshelves)
@@ -33,19 +33,5 @@ assign_period <- function(year) {
   period[keep & year <= 1849] <- "1700-1849"
   period[keep & year >= 1850 & year <= 1899] <- "1850-1899"
   period[keep & year >= 1900 & year <= 1924] <- "1900-1924"
-  period
-}
-
-assign_gender <- function(gender) {
-  out <- rep(NA_character_, length(gender))
-  out[gender %in% c("male", "female")] <- gender[gender %in% c("male", "female")]
-  out
-}
-
-assign_period25 <- function(year) {
-  period <- rep(NA_character_, length(year))
-  keep <- !is.na(year) & year >= 1800 & year <= 1924
-  start <- 1800L + 25L * ((year[keep] - 1800L) %/% 25L)
-  period[keep] <- sprintf("%d-%d", start, start + 24L)
   period
 }

@@ -2,7 +2,7 @@
 title: "Gutenberg Atlas: Publication-Year and Author Metadata for English-Language Project Gutenberg Books"
 author: |
   Jason Timm\*\
-  University of New Mexico, Albuquerque, NM, USA
+  Translational Informatics Division, University of New Mexico, Albuquerque, NM, USA
 date: ""
 lang: en-US
 documentclass: article
@@ -40,14 +40,26 @@ author_summary <- fread(file.path(root, "build/data/author_metadata_summary.csv"
 date_summary <- fread(file.path(root, "build/data/date_validation_summary.csv"))
 validation_all <- fread(file.path(root, "build/data/validation_handcheck.csv"))
 validation_all[, year_ok := as.logical(year_ok)]
-model_metrics <- fread(file.path(root, "analysis/results/model_metrics.csv"))
-model_sample <- fread(file.path(root, "analysis/results/model_sample.csv"))
-source(file.path(root, "analysis/labels.R"))
-catalog <- fread(file.path(root, "data-raw/pg_catalog.csv"), encoding = "UTF-8")
-setnames(catalog, c("pg_id", "type", "issued", "catalog_title", "language",
-                    "catalog_authors", "subjects", "locc", "bookshelves"))
-release[catalog, on = "pg_id", genre := assign_genre(i.bookshelves, i.subjects, i.locc)]
-release[, model_gender := assign_gender(gender)]
+validation_all[, within_five := !is.na(true_year) & abs(ht_year - true_year) <= 5L]
+
+# Translation screen (build/14-decide.R).
+n_noauthor <- release[creator_role != "author", .N]
+n_lang <- release[wd_languages != "", .N]
+n_lang_nonenglish <- release[wd_languages != "" & !grepl("English", wd_languages), .N]
+n_lang_disagree <- release[wd_languages != "" & !grepl("English", wd_languages) &
+                           likely_translation %in% FALSE, .N]
+n_likely <- release[likely_translation %in% TRUE, .N]
+n_unscreened <- release[is.na(likely_translation), .N]
+stopifnot(
+  release[creator_role == "translator", .N] == 28L,
+  release[creator_role == "editor", .N] == 328L,
+  n_noauthor == 451L,
+  n_lang == 17437L,
+  n_lang_nonenglish == 451L,
+  n_likely == 406L,
+  n_unscreened == 1440L,
+  n_lang_disagree == 53L
+)
 
 paper_table <- function(x, caption = NULL, widths = NULL, align = NULL, ...) {
   if (knitr::is_latex_output()) {
@@ -62,16 +74,17 @@ paper_table <- function(x, caption = NULL, widths = NULL, align = NULL, ...) {
 
 # Abstract {.unnumbered}
 
-Gutenberg Atlas is a book-level metadata dataset for English-language Project
-Gutenberg. For 21,296 books, it provides publication years derived from
-HathiTrust bibliographic matches, author lifespans, Wikidata gender and
-citizenship claims, and stable identifiers linking the source records. Records
-were linked deterministically to Wikidata authors and matched
-to HathiTrust bibliographic holdings. In a stratified sample of 199 release
-records, the derived years were within one year of sourced reference years for
-87.4% (95% CI 82.7--92.1). The dataset supports historical corpus construction,
-digital humanities, bibliographic research, and evaluation of metadata-linkage
-methods.
+Gutenberg Atlas brings together bibliographic and author metadata for 21,296
+English-language Project Gutenberg ebooks. Each released record links a
+Gutenberg identifier to an earliest matched English-language HathiTrust imprint
+year and to Wikidata author claims, with provenance and quality flags retained.
+A stratified audit resolved reference years for 199 books; weighted to the
+release, an estimated 87.4% of released books were dated within one year of
+those references (95% CI 82.7--92.1), and 92.0% within five years (95% CI
+88.2--95.9). The deposit includes the release, excluded candidates and decision
+codes, validation evidence, documentation, and reproducible code. The resource
+turns Project Gutenberg into a dated, author-based corpus through reproducible
+cross-archive linkage and validation, not newly created dates.
 
 **Keywords:** Project Gutenberg; HathiTrust; Wikidata; bibliographic metadata;
 digital humanities; historical corpora
@@ -87,55 +100,80 @@ whereas the Standardized Project Gutenberg Corpus includes author lifespans
 but not book-level first-publication years [@gerlach2020spgc]. Related work has
 enriched German-language corpora with publication and demographic metadata
 [@rohrbacher2025decorp; @rohrbacher2026bridging], while NovelTM documents
-HathiTrust metadata for English-language fiction [@underwood2020noveltm].
+HathiTrust metadata for English-language fiction [@underwood2020noveltm] and
+MultiHATHI supplies publication years and predicted fiction labels for a
+multilingual HathiTrust collection [@hamilton2023multihathi].
 
-Gutenberg Atlas combines book-level publication-year estimates, structured
-author metadata, and sourced date validation for English Project Gutenberg in
-one reproducible build. Wikidata work dates served only as a cross-check
-because just 41 validation books matched a dated work. No book texts are
-redistributed. The resource is intended for studies that need temporal and
-author covariates on the same books without obscuring which archive supplied
-each value.
+Gutenberg Atlas adds a reproducible linkage between English Project Gutenberg
+ebooks and HathiTrust records, manual evaluation of the resulting year
+estimates, and pairing with provenance-preserving Wikidata claims. These
+fields turn Project Gutenberg from a vast historical and cultural collection
+into a dated, author-based corpus. No book
+texts are redistributed. Project Gutenberg identifiers connect the metadata
+to openly retrievable texts for studies that need book-level temporal and
+author covariates without obscuring which archive supplied each value.
 
 ## Repository location
 
 **Repository:** <https://github.com/jaytimm/gutenberg-atlas>  
-**Dataset DOI:** <https://doi.org/10.5281/zenodo.23628668>
+**Dataset DOI:** <https://doi.org/10.5281/zenodo.24691389>
 
 The repository contains the frozen release, retained candidate
 records with decision codes, validation records, documentation, build scripts, and
-Supplementary File 1. The DOI identifies the archived version 1.0.0 release
-[@timm2026atlas].
+Supplementary File 1, which is archived in the deposit as
+`analysis/supplement.pdf`. The DOI identifies the archived version 1.1.0
+release [@timm2026atlas], which adds language claims and the translation
+screen to version 1.0.0 without changing its rows or existing values.
 
 ## Context
 
 Project Gutenberg supplies catalog identity, HathiTrust bibliographic
-evidence, and Wikidata structured author claims. Source fields are retained so
-values remain traceable and reusable with Project Gutenberg texts. The release
-also preserves excluded candidates and decision codes, allowing users to audit
-coverage and apply different inclusion rules rather than treating the released
-corpus as a neutral sample of publishing history.
+evidence, and Wikidata structured author claims; source fields are retained so
+each value stays traceable. Excluded candidates and decision codes are also
+preserved, so users can audit coverage and apply different inclusion rules
+rather than treating the release as a neutral sample of publishing history.
 
 # Method
 
 ## Steps
 
-The build began with a frozen Project Gutenberg RDF catalog:
-61,865 English-only text records [@projectgutenberg_catalog]. Restriction to
-one named personal author and no other contributor left 38,550 eligible books,
-excluding anonymous, multi-author, and most translated or edited works. The
+The build began with a fixed snapshot of the Project Gutenberg catalog:
+61,865 English-only text records [@projectgutenberg_catalog]. Keeping records
+with a single named creator left 38,550 eligible books. This
+excludes anonymous and multiply credited records so that each row can link to
+one person, but it does not guarantee that person is the original author:
+works credited only to an editor or translator remain. The
 monthly HathiTrust extract `hathi_full_20261001` was filtered to English books
-[@hathitrust_hathifiles]. Normalized titles were matched within author surname,
-first exactly and then by prefix containment. The earliest imprint in the best
-tier became the year estimate. It is the earliest matched English-language
-HathiTrust edition, not necessarily first publication; translations,
-collections, and multi-volume sets require particular caution. For a
-translation it may approximate the earliest matched English edition, while a
-volume can inherit the date of a collected or multi-volume set.
+[@hathitrust_hathifiles]. After standardizing titles, each book was matched
+to HathiTrust records by the same author surname, first requiring identical
+titles (tier 1) and otherwise allowing one title to begin with the other
+(tier 2). The earliest imprint year among matches in the better tier became
+the year estimate. It is the earliest matched English-language
+HathiTrust edition, not necessarily first publication: for a translation it
+approximates the earliest English edition, and a volume can inherit the date
+of a collected or multi-volume set.
 
-Project Gutenberg agent identifiers were linked through Wikidata property
-P1938, retaining human entities and their identifier, label, gender (P21),
-citizenship (P27), birth (P569), and death (P570) claims. These are dated
+Because author metadata should describe the person who wrote the English
+text, translations need separate treatment. The catalog marks some
+contributor roles: 451 released records credit an editor (328), compiler
+(64), translator (28), or other contributor, recorded in `creator_role`. Translations
+credited only to the original author (for example, Jules Verne) carry no
+role. These were screened with Wikidata language claims (writing language,
+P6886, or else languages spoken or written, P1412) combined with present-day
+citizenship. A book is marked `likely_translation` when the catalog credits a
+translator, or when neither the person's language claims nor their citizenship
+includes English or an English-speaking state. Requiring both
+signals is a conservative rule: of 451 books whose linked person lists no
+English, 53 have English-speaking citizenship and are not marked. The screen
+marks 406 released books (1.9%) as likely translations; 1,440 (6.8%) lack the
+evidence needed to screen them. Marked books remain in the release, so users
+can exclude or inspect them.
+
+Project Gutenberg author identifiers were linked to Wikidata, the open
+knowledge base, through the Wikidata property recording each person's Project
+Gutenberg identifier (P1938). Only entries recorded as people were kept, with
+their identifier, name, gender (P21), citizenship (P27), birth (P569), and
+death (P570) claims. These are dated
 source claims, not inferences from names or text [@vrandecic2014wikidata].
 Project Gutenberg and Wikidata lifespans remain separate; conflicts are
 flagged.
@@ -153,61 +191,97 @@ than five years after death (2,251). Exclusion varied by author era
 
 ## Sampling strategy
 
-Publication-year accuracy was evaluated on 200 release books stratified by
-five periods and two match tiers. At least eight books represented each cell;
-remaining positions followed cell size. Sampling was without replacement
-(seed 20261021); Supplementary File 1 gives the allocation.
+Publication-year accuracy was evaluated on 200 released books, sampled
+separately from each combination of five publication periods and the two
+match tiers. The periods separate the sparse early and
+late tails from the denser nineteenth- and early-twentieth-century release.
+At least eight books represented each period-by-tier cell; remaining positions
+were allocated in proportion to cell size. Books were sampled without
+replacement (seed 20261021); Supplementary File 1 gives the allocation.
 
 ## Quality control
 
 Reference years were manually researched and stored with source URLs and
 notes. Years were resolved for 199 books; one composite edition remained
-unresolved. Accuracy meant agreement within one year. Cell estimates were
-weighted to the release, with a stratified normal 95% confidence interval.
-Sources included catalogues, digitized editions, reference works, and trade
-listings. For 23 books the reference was a separate HathiTrust record and thus
-not source-independent; excluding them gave 87.4% accuracy (95% CI
-82.3--92.5). Other source restrictions changed accuracy by at most 1.2 points
-(Supplementary File 1). Each reference note records what the cited year
-represents, so users can distinguish evidence for first publication from dates
-attached to particular editions. This distinction matters when dates anchor
-narrow historical comparisons.
+unresolved. An estimate counted as accurate if it fell within one year of the
+reference year, or within five years for the broader measure. Results for each
+period-by-tier group were weighted by that group's share of the release, with
+95% confidence intervals from a normal approximation.
 
-Weighted release accuracy was 87.4% (95% CI 82.7--92.1). Among 16 sampled
-books dated 1925 or later, 10 were correct. This sparse stratum represents a
-small share of the release and is reported as a limitation, not used as an
-upper date boundary. Of 28 errors, 25 estimates were late (median +7 years),
+Weighted release accuracy was 87.4% within one year (95% CI 82.7--92.1) and
+92.0% within five years (95% CI 88.2--95.9); one-year accuracy was similar for
+exact-title and prefix matches (Table 1). Sources included catalogues,
+digitized editions, reference works, and trade listings. For 23 books the
+reference was a separate HathiTrust record and thus not source-independent;
+excluding them left accuracy unchanged at 87.4% (95% CI 82.3--92.5). Other
+source restrictions changed accuracy by at most 1.2 points (Supplementary File
+1). Each reference note records whether the cited year is evidence of first
+publication or the date of a particular edition.
+
+Among 16 sampled books dated 1925 or later, 10 were correct. This period
+holds 938 released books (4.4%); its lower accuracy is reported as a
+limitation, not used as an upper date boundary. Of 28 errors, 25 estimates were late (median +7 years),
 usually reflecting a later edition or reprint.
 Validation measured accuracy but did not alter release rows. Because screening
 uses the estimated year, results apply only to released books, not the 17,254
 excluded candidates; genuine posthumous editions may also be excluded.
 
+Table 1 reports overall, match-tier, and period-specific accuracy.
+
 ```{r validation-by-period}
-validation_table <- rbind(
-  data.table(
-    Period = "Release (weighted)",
-    `Books judged` = date_summary[scope == "overall_weighted" & group == "all", judged],
-    Accuracy = sprintf(
-      "%.1f%% (95%% CI %.1f--%.1f)",
-      date_summary[scope == "overall_weighted" & group == "all", accuracy_percent],
-      date_summary[scope == "overall_weighted" & group == "all", ci_low_percent],
-      date_summary[scope == "overall_weighted" & group == "all", ci_high_percent]
-    )
-  ),
-  date_summary[scope == "period_unweighted", .(
-    Period = group,
-    `Books judged` = judged,
-    Accuracy = sprintf("%.1f%%", accuracy_percent)
-  )]
+# Accuracy is weighted using the estimator in build/16-validation-report.R.
+release[, period := as.character(cut(
+  ht_year, c(1699, 1799, 1849, 1899, 1924, 2100),
+  labels = c("1700-99", "1800-49", "1850-99", "1900-24", "1925+")
+))]
+tier_cells <- release[, .(N_h = .N), .(period, tier)]
+tier_names <- c(`1` = "Tier 1: exact title (weighted)",
+                `2` = "Tier 2: title prefix (weighted)")
+validation_all[, within_one := year_ok]
+strat_accuracy <- function(d, outcome, population) {
+  s <- d[!is.na(true_year),
+         .(n_h = .N, p_h = mean(get(outcome))), .(period, tier)]
+  s <- s[population, on = c("period", "tier"), nomatch = 0L]
+  s[, W_h := N_h / sum(N_h)]
+  p <- s[, sum(W_h * p_h)]
+  se <- sqrt(s[n_h > 1, sum(W_h^2 * p_h * (1 - p_h) / (n_h - 1))])
+  sprintf("%.1f%% (95%% CI %.1f--%.1f)", 100 * p,
+          100 * max(0, p - 1.96 * se), 100 * min(1, p + 1.96 * se))
+}
+overall_row <- data.table(
+  Period = "Release (weighted)",
+  `Books judged` = validation_all[!is.na(true_year), .N],
+  `Within one year` = strat_accuracy(validation_all, "within_one", tier_cells),
+  `Within five years` = strat_accuracy(validation_all, "within_five", tier_cells)
 )
+tier_table <- rbindlist(lapply(1:2, function(t) {
+  pop <- tier_cells[tier == t]
+  d <- validation_all[tier == t]
+  data.table(
+    Period = tier_names[[as.character(t)]],
+    `Books judged` = d[!is.na(true_year), .N],
+    `Within one year` = strat_accuracy(d, "within_one", pop),
+    `Within five years` = strat_accuracy(d, "within_five", pop)
+  )
+}))
+period_table <- validation_all[!is.na(true_year), .(
+  `Books judged` = .N,
+  `Within one year` = sprintf("%.1f%%", 100 * mean(within_one)),
+  `Within five years` = sprintf("%.1f%%", 100 * mean(within_five))
+), period]
+setnames(period_table, "period", "Period")
+validation_table <- rbind(overall_row, tier_table, period_table)
 paper_table(
   validation_table,
-  caption = "Publication-year accuracy in the release. The overall estimate is weighted; period rows are unweighted.",
-  widths = c(2, 1.5, 2.8)
+  caption = "Publication-year accuracy in the release. Overall and match-tier estimates are weighted to the release; period rows are unweighted.",
+  widths = c(1.8, 1.1, 2.3, 2.3)
 )
 ```
 
 # Dataset Description
+
+Table 2 summarizes release coverage; Figure 1 shows the publication-year
+distribution.
 
 ```{r release-at-a-glance}
 n_eligible <- release_summary[metric == "eligible_books", value]
@@ -219,6 +293,7 @@ at_a_glance <- data.table(
   Measure = c(
     "Eligible books", "Released books", "Distinct linked authors",
     "Publication years", "Gender coverage", "Citizenship coverage",
+    "Language-claim coverage", "Likely translations",
     "Flagged lifespan conflicts", "Flagged dates"
   ),
   Result = c(
@@ -229,6 +304,8 @@ at_a_glance <- data.table(
             as.integer(median(release$ht_year))),
     count_pct(release[gender != "", .N], n_release, "released"),
     count_pct(release[country_of_citizenship != "", .N], n_release, "released"),
+    count_pct(n_lang, n_release, "released"),
+    count_pct(n_likely, n_release, "released"),
     count_pct(release[lifespan_conflict == TRUE, .N], n_release, "released"),
     count_pct(release[date_flag != "", .N], n_release, "released")
   )
@@ -240,7 +317,7 @@ paper_table(
 )
 ```
 
-```{r year-figure, fig.width=6.5, fig.height=2.4, out.width="85%", fig.align="center", fig.pos="!htbp", fig.cap="Estimated publication years of the 21,296 released books, by decade."}
+```{r year-figure, fig.width=6.5, fig.height=2.4, dpi=300, out.width="85%", fig.align="center", fig.pos="!htbp", fig.cap="Estimated publication years of the 21,296 released books, by decade.", fig.alt="Histogram of publication-year estimates by decade, concentrated near 1900."}
 ggplot(release, aes(ht_year)) +
   geom_histogram(binwidth = 10, boundary = 1700, fill = "grey35", color = "white") +
   scale_y_continuous(labels = scales::label_comma()) +
@@ -249,35 +326,43 @@ ggplot(release, aes(ht_year)) +
   theme(panel.grid.minor = element_blank())
 ```
 
-**Repository name:** Gutenberg Atlas (GitHub `jaytimm/gutenberg-atlas`, release v1.0.0)  
+*Figure 1 alt text:* Histogram of publication-year estimates by decade,
+concentrated near 1900.
+
+**Repository name:** Zenodo (Gutenberg Atlas, version 1.1.0)
 **Object names:** `release.csv`, `unverified_candidates.csv`, generated
 summaries, validation files, build code, and documentation  
 **Formats:** UTF-8 CSV (data); Markdown (documentation); R and Python
 scripts (build code)  
-**Creation dates:** 2026-10-20 to 2026-10-22  
+**Creation dates:** 2026-10-20 to 2026-11-24
 **Dataset creator:** Jason Timm (conceptualization, methodology, software,
 validation, curation, analysis, and documentation)  
 **Language:** English variable names and documentation; books selected as
 English in the Project Gutenberg catalog  
 **License:** CC BY 4.0 (data); MIT (code)  
-**Publication date:** 2026-10-24
+**Publication date:** 30 November 2026
 
 The canonical `release.csv` has one row per Project Gutenberg identifier. It
-records Gutenberg title and author fields; Wikidata identity, gender,
-citizenship, and lifespan claims; mapped present-day citizenship; HathiTrust
+records Gutenberg title, creator, and normalized creator role; Wikidata
+identity, gender, citizenship, language, and lifespan claims; mapped
+present-day citizenship; the derived translation screen; HathiTrust
 year, item, imprint, match tier, and candidate count; and lifespan and date
 flags. The data dictionary separates source claims, derived fields, and
 validation results. Gender and citizenship retain Wikidata labels rather than
-being inferred from names or texts. The present-day citizenship mapping is a
+being inferred from names or texts; language claims are likewise retained as
+recorded. The present-day citizenship mapping is a
 separate derived field, leaving users free to retain the historical claim or
 apply a different geographic scheme.
 
 Rows represent ebooks, not unique works. In total, 3,055 rows share a
-HathiTrust item with another row (930 items). Work-level studies should
-deduplicate on `htid` or title and author.
+HathiTrust item with another row (930 items). Because distinct works can match
+the same collected or multi-volume item, a shared `htid` signals that the year
+may belong to the set rather than the work; work-level studies should
+deduplicate on title and author, not on `htid`.
 
 The date flag marks uncertain imprints, multi-volume or collected-works
-titles, a single HathiTrust candidate, or more than 20 candidates; it describes
+titles, a single HathiTrust candidate (no corroborating holding), or more than
+20 candidates (a crowded match); it describes
 rather than excludes. Unweighted validation accuracy was 80% for flagged and
 90% for unflagged books. These flags permit sensitivity analyses without
 silently replacing or correcting the source-derived values.
@@ -291,87 +376,84 @@ rebuilding the release without it.
 
 # Reuse Potential
 
-Gutenberg Atlas supplies temporal and author covariates for historical corpus
-construction, stylometry, cultural analytics, book history, and teaching.
-Project Gutenberg identifiers support text retrieval under title-level terms
-and join directly to the Standardized Project Gutenberg Corpus
-[@gerlach2020spgc].
+Questions such as long-term change in literary language
+[@underwood2019distant] or the representation of gender across
+periods [@underwood2018gender] require reliable publication dates and author
+metadata. Gutenberg Atlas supplies book-level dates and person identifiers
+that can be joined by Project Gutenberg identifier to public-domain text or directly to
+the Standardized Project Gutenberg Corpus [@gerlach2020spgc]. Researchers can
+therefore construct corpora by estimated book-publication period rather than
+by Gutenberg upload date or author lifespan. For example, a study of language
+change can select comparable periods, keep all books by an author in one
+analytical partition, and repeat the analysis after excluding flagged dates.
 
-## Worked reuse demonstration
+The author fields permit studies of representation within Project Gutenberg,
+including comparisons across publication periods, while the original
+Wikidata claims, `creator_role`, and `likely_translation` allow users to
+choose their own treatment of gender, citizenship, editors, and translators;
+for example, a study of English-language authors can exclude likely
+translations and check whether results change when unscreened books are also
+removed. Such analyses
+describe this selected archive, not historical publishing populations.
 
-As a reuse demonstration, models predicted broad genre, 25-year period, and
-continuous year in five author-disjoint folds. Genre used 480 books; temporal
-tasks used 1800--1924, an analytical window chosen for historical balance, not
-a release boundary. Models received up to 5,000 body-text words. Penalized
-models used word or character TF--IDF [@friedman2010glmnet]; a semantic model
-averaged `BAAI/bge-base-en-v1.5` chunk embeddings [@xiao2023bge].
-
-```{r reuse-results}
-model_names <- c(
-  body_word = "Word TF-IDF", body_char = "Character TF-IDF",
-  body_bge = "BGE embeddings"
-)
-task_names <- c(
-  genre = "Broad genre", period = "Publication period",
-  year = "Publication year"
-)
-best_body <- rbindlist(lapply(names(task_names), function(task_name) {
-  candidates <- model_metrics[
-    task == task_name & model %in% c("body_word", "body_char", "body_bge")
-  ]
-  if (task_name == "year") candidates[which.min(mae)] else candidates[which.max(macro_f1)]
-}))
-baseline <- model_metrics[model == "baseline"]
-reuse_table <- merge(baseline, best_body, by = "task", suffixes = c("_baseline", "_body"))
-sample_sizes <- model_sample[, .(Books = .N, Authors = uniqueN(agent)), by = task]
-reuse_table <- merge(reuse_table, sample_sizes, by = "task")
-reuse_table <- reuse_table[task %in% names(task_names)]
-reuse_table[, task := factor(task, levels = names(task_names))]
-setorder(reuse_table, task)
-reuse_table[, `:=`(
-  Task = unname(task_names[task]),
-  Sample = sprintf("%s (%s)", Books, Authors),
-  `Best body model` = unname(model_names[model_body]),
-  Baseline = fifelse(
-    task == "year", sprintf("%.1f years MAE", mae_baseline),
-    sprintf("%.3f macro-F1", macro_f1_baseline)
-  ),
-  `Body-text result` = fifelse(
-    task == "year", sprintf("%.1f years MAE", mae_body),
-    sprintf("%.3f macro-F1", macro_f1_body)
-  )
-)]
-paper_table(
-  reuse_table[, .(Task, Sample, `Best body model`, Baseline, `Body-text result`)],
-  caption = "Author-disjoint reuse demonstration. Sample gives books (authors). Lower mean absolute error (MAE) is better; higher macro-F1 is better.",
-  widths = c(1.5, 1, 1.6, 1.5, 1.6)
-)
+```{r lifespan-authors}
+# Writers followable across their careers: English originals credited to the
+# author, counted by distinct publication years so split volumes do not
+# inflate the count.
+orig <- release[likely_translation %in% FALSE & creator_role == "author"]
+orig[, age := ht_year - fcoalesce(birth, wd_birth)]
+career <- orig[!is.na(age), .(
+  years = uniqueN(ht_year), span = max(age) - min(age), books = .N
+), agent][years >= 10 & span >= 30]
+n_orig <- nrow(orig)
+stopifnot(nrow(career) == 148L)
 ```
 
-Body text substantially improved genre prediction, whereas the best model
-missed year by about 20 years on average. Raw file openings predicted time
-better because front matter often prints dates; temporal-language studies
-should therefore strip it. Supplementary File 1 gives full specifications,
-controls, intervals, and confusion matrices. The exercise is not offered as a
-benchmark leaderboard. It demonstrates two practical uses of the release:
-constructing author-disjoint historical samples and testing whether apparent
-temporal prediction comes from linguistic signal or printed metadata. Keeping
-all books by an author in one fold also prevents the evaluation from rewarding
-author recognition across train and test sets. The strong genre result shows
-that the linked texts support controlled supervised tasks; the weaker temporal
-result cautions that useful date covariates need not be readily recoverable
-from body language alone.
+As a dated, author-based corpus, the release supports samples built by
+publication period, writer gender, and citizenship. Because each attribute is
+a separate column, researchers can balance these samples, cap the
+number of books per author, and report the design exactly; the
+`r format(n_orig, big.mark = ",")` books screened as English originals
+credited to their author are a natural starting pool. Birth and publication
+years also give the writer's age at publication, so individuals can be
+followed across their careers: `r nrow(career)` writers have books from at least ten distinct
+publication years spanning thirty or more years of age. Because dating errors
+usually fall late, such designs should prefer unflagged dates and check the
+earliest editions of key works.
+
+Bibliographic researchers can also use the retained candidates and decision
+codes to test alternative matching or inclusion rules. The release is thus a
+reproducible starting point rather than a claim that one corpus design fits
+every use.
 
 ## Limitations
 
 Project Gutenberg reflects public-domain law, volunteer selection, and
 preservation, not historical publishing. HathiTrust coverage is uneven and
-earliest matches can be reprints, biasing estimated years and publication ages
-later. Lifespan screening also truncates those errors. Wikidata claims are
-incomplete, especially for citizenship, and were not independently
-biographically validated. Provenance should be retained, and archive
-composition should not be treated as evidence of historical authorship or
-publication rates.
+earliest matches can be reprints, later editions, collected volumes, or English
+translations. Errors therefore tend to place works too late, which can
+misstate author age and move books across narrow period boundaries; the higher
+five-year accuracy indicates less sensitivity at broader temporal resolution.
+Lifespan screening caps how late an accepted estimate can be, so validation
+may understate errors among excluded candidates. The single-person rule
+excludes collaborative and anonymous works but retains some records credited
+to editors or translators. The translation screen depends on incomplete Wikidata
+claims that were not independently validated; by construction it cannot
+detect translations by authors with English-speaking citizenship or assess
+books lacking both signals. Wikidata claims are incomplete, especially for
+citizenship, and were not independently biographically validated. Provenance
+should be retained, and archive composition should not be treated as evidence
+of historical authorship or publication rates.
+
+# Data accessibility {.unnumbered}
+
+Version 1.1.0 of the data, validation evidence, excluded candidates, and build
+code is archived at <https://doi.org/10.5281/zenodo.24691389>. The development
+repository is <https://github.com/jaytimm/gutenberg-atlas>.
+
+# Funding information {.unnumbered}
+
+This work received no specific funding.
 
 # Competing interests {.unnumbered}
 
@@ -395,8 +477,8 @@ takes responsibility for the final content.
 # Supplementary Files {.unnumbered}
 
 **Supplementary File 1.** *Gutenberg Atlas: Supplementary Materials.* Corpus
-construction, composition, publication-year validation, author-linkage audit,
-and an author-disjoint text-modeling reuse demonstration (`supplement.pdf`).
+construction, composition, publication-year validation, and author-linkage
+audit (`Timm_Gutenberg_Atlas_supplement.pdf`).
 
 # References {.unnumbered}
 

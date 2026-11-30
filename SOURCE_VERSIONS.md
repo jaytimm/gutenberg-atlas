@@ -1,6 +1,7 @@
 # Source versions
 
-Frozen for the 2026-10-24 Gutenberg Atlas release.
+Frozen for the 2026-10-24 Gutenberg Atlas release (v1.0.0); v1.1.0 adds the
+Wikidata language snapshot below.
 
 ## Project Gutenberg
 
@@ -37,3 +38,18 @@ Frozen for the 2026-10-24 Gutenberg Atlas release.
 Wikidata values are a dated snapshot of structured claims. Refreshing the
 query can change coverage or values and therefore constitutes a new dataset
 version.
+
+## Wikidata language claims (v1.1.0)
+
+- Retrieved: 2026-11-24
+- Endpoint: `https://query.wikidata.org/sparql`
+- Input: QIDs in `build/data/wikidata_authors.csv` (9,478)
+- Fields: writing language (P6886), languages spoken, written or signed
+  (P1412)
+- QIDs with any language claim: 6,548
+- Frozen result: `build/data/wikidata_languages.csv`
+- SHA-256:
+  `74bb6edcdd53820d5e0495b4607916904042f841646a2b6569e97ba446b4970d`
+
+This is a separate, later snapshot. The v1.0.0 Wikidata fields above were not
+re-queried.

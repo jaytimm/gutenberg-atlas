@@ -10,8 +10,8 @@ suppressPackageStartupMessages(library(data.table))
 r <- fread("data/release.csv")
 
 required <- c("authors", "agent", "qid", "wd_label", "gender",
-              "country_of_citizenship", "birth", "death",
-              "wd_birth", "wd_death")
+              "country_of_citizenship", "citizenship_modern", "wd_languages",
+              "birth", "death", "wd_birth", "wd_death")
 stopifnot(all(required %chin% names(r)))
 stopifnot(r[, all(agent != "" & qid != "")])
 
@@ -36,6 +36,17 @@ a[, surname_agree := mapply(function(pg, wd) {
   all(pg_tokens %chin% wd_tokens)
 }, pg_surname, wd_label)]
 
+# Language/citizenship agreement: does the language claim include English
+# exactly when present-day citizenship includes an English-speaking state?
+# Same state list as likely_translation in 14-decide.R.
+anglophone_states <- c("United Kingdom", "United States", "Ireland", "Canada",
+                       "Australia", "New Zealand", "South Africa", "India")
+has_any <- function(x, set) vapply(strsplit(x, ";", fixed = TRUE),
+  function(v) any(trimws(v) %in% set), logical(1))
+a[wd_languages != "" & citizenship_modern != "", lang_cit_agree :=
+    has_any(wd_languages, "English") ==
+    has_any(citizenship_modern, anglophone_states)]
+
 metric <- function(unit, field, numerator, denominator, note = "") {
   data.table(
     unit = unit,
@@ -53,6 +64,8 @@ out <- rbindlist(list(
   metric("book", "citizenship coverage",
          r[country_of_citizenship != "", .N], nrow(r),
          "Wikidata P27; coverage only"),
+  metric("book", "language coverage", r[wd_languages != "", .N], nrow(r),
+         "Wikidata P6886, else P1412; coverage only"),
   metric("book", "Wikidata birth-year coverage", r[!is.na(wd_birth), .N],
          nrow(r)),
   metric("book", "Wikidata death-year coverage", r[!is.na(wd_death), .N],
@@ -62,6 +75,8 @@ out <- rbindlist(list(
   metric("author", "citizenship coverage",
          a[country_of_citizenship != "", .N], nrow(a),
          "Wikidata P27; coverage only"),
+  metric("author", "language coverage", a[wd_languages != "", .N], nrow(a),
+         "Wikidata P6886, else P1412; coverage only"),
   metric("author", "English label coverage", a[wd_label != qid, .N], nrow(a),
          "Wikidata label service; QID fallback counts as missing"),
   metric("author", "normalized name agreement", a[name_agree == TRUE, .N],
@@ -70,6 +85,9 @@ out <- rbindlist(list(
   metric("author", "surname token agreement", a[surname_agree == TRUE, .N],
          a[!is.na(surname_agree), .N],
          "PG surname tokens present in Wikidata label; diagnostic only"),
+  metric("author", "language-citizenship agreement",
+         a[lang_cit_agree == TRUE, .N], a[!is.na(lang_cit_agree), .N],
+         "English language claim vs English-speaking citizenship; agreement, not accuracy"),
   metric("author", "birth year exact agreement",
          a[!is.na(birth) & !is.na(wd_birth) & birth == wd_birth, .N],
          a[!is.na(birth) & !is.na(wd_birth), .N],
