@@ -386,8 +386,8 @@ Historical corpora can reveal aggregate change, but research on the social
 and historical patterning of language also requires writer-level
 extralinguistic variables. Gutenberg Atlas supplies publication dates, person
 identifiers, gender, citizenship, and lifespans that can be joined by Project
-Gutenberg identifier to public-domain text or directly to the Standardized
-Project Gutenberg Corpus [@gerlach2020spgc]. Researchers can therefore study
+Gutenberg identifier to public-domain text or to derived collections such as
+Gerlach and Font-Clos's 2020 Project Gutenberg corpus [@gerlach2020spgc]. Researchers can therefore study
 linguistic variation and change in relation to publication period, writer
 gender, citizenship, generation, and age at publication
 [@underwood2019distant; @underwood2018gender]. A study can select comparable
@@ -416,9 +416,11 @@ n_orig <- nrow(orig)
 stopifnot(nrow(career) == 148L)
 ```
 
-As a historically situated, writer-linked corpus, the release supports
-samples built by publication period, writer gender, and citizenship. Because each attribute is
-a separate column, researchers can balance these samples, cap the
+Unlike a fixed corpus balanced primarily by period and genre, Gutenberg Atlas
+allows researchers to construct task-specific samples balanced jointly across
+publication period and writer-level attributes. Samples can be built by
+publication period, writer gender, and citizenship. Because each attribute is
+a separate column, researchers can cap the
 number of books per author, and report the design exactly; the
 `r format(n_orig, big.mark = ",")` books screened as English originals
 credited to their author are a natural starting pool. Birth and publication
